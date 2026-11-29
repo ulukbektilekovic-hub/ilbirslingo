@@ -10,6 +10,34 @@ const OFFSETS = [0, 38, 58, 38, 0, -38, -58, -38];
 const SUF = ['лар', 'лер', 'лор', 'лөр', 'тар', 'тер', 'тор', 'төр'];
 const KB_ROWS = ['йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю', 'үөң'];
 
+// Маскот Илбирс (снежный барс в калпаке). mood: happy | cheer | sad
+const mascot = (mood = 'happy', size = 96) => {
+  const ink = '#2b3340';
+  const eyes = mood === 'cheer'
+    ? `<path d="M33 64q8-11 16 0M71 64q8-11 16 0" stroke="${ink}" stroke-width="4.5" fill="none" stroke-linecap="round"/>`
+    : `<ellipse cx="42" cy="64" rx="6" ry="8" fill="${ink}"/><ellipse cx="78" cy="64" rx="6" ry="8" fill="${ink}"/><circle cx="44" cy="61" r="2.5" fill="#fff"/><circle cx="80" cy="61" r="2.5" fill="#fff"/>`;
+  const extra = mood === 'sad'
+    ? `<path d="M32 50l16 6M88 50l-16 6" stroke="#5b6778" stroke-width="3.5" stroke-linecap="round"/><path d="M42 74q-4 9 0 13q4-4 0-13z" fill="#7cc4ff"/>` : '';
+  const mouth = mood === 'cheer'
+    ? `<path d="M47 86q13 20 26 0z" fill="#c2415d"/>`
+    : mood === 'sad'
+      ? `<path d="M50 96q10-9 20 0" stroke="${ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
+      : `<path d="M48 88q12 11 24 0" stroke="${ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  return `<svg class="mascot" width="${size}" height="${size}" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="26" cy="40" r="16" fill="#cfd8e3" stroke="#9aa7b8" stroke-width="3"/><circle cx="26" cy="40" r="7" fill="#f4a6b8"/>
+  <circle cx="94" cy="40" r="16" fill="#cfd8e3" stroke="#9aa7b8" stroke-width="3"/><circle cx="94" cy="40" r="7" fill="#f4a6b8"/>
+  <ellipse cx="60" cy="70" rx="44" ry="40" fill="#eef2f7" stroke="#9aa7b8" stroke-width="3"/>
+  <circle cx="26" cy="72" r="3.2" fill="#6b778a"/><circle cx="20" cy="84" r="2.6" fill="#6b778a"/><circle cx="34" cy="86" r="2.2" fill="#6b778a"/>
+  <circle cx="94" cy="72" r="3.2" fill="#6b778a"/><circle cx="100" cy="84" r="2.6" fill="#6b778a"/><circle cx="86" cy="86" r="2.2" fill="#6b778a"/>
+  <circle cx="30" cy="78" r="6" fill="#ffb3c6" opacity=".55"/><circle cx="90" cy="78" r="6" fill="#ffb3c6" opacity=".55"/>
+  <path d="M36 38Q60 -2 84 38Z" fill="#fff" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M34 40Q60 28 86 40L84 49Q60 38 36 49Z" fill="${ink}"/>
+  ${eyes}${extra}
+  <path d="M54 76h12l-6 7z" fill="#f08ca4"/>
+  ${mouth}
+</svg>`;
+};
+
 let S = {};
 try { S = JSON.parse(localStorage.getItem('kg') || '{}'); } catch (e) { S = {}; }
 S.xp = S.xp || 0; S.streak = S.streak || 0; S.last = S.last || ''; S.done = S.done || {};
@@ -30,6 +58,15 @@ function bumpStreak() {
 function stats() {
   $('#streak').textContent = '🔥 ' + S.streak;
   $('#xp').textContent = '⭐ ' + S.xp;
+  $('#logo').innerHTML = mascot('happy', 38);
+}
+
+function greeting(doneN, total) {
+  if (doneN >= total) return 'Ты прошёл всё! Ты настоящий манасчи! 🏆';
+  if (doneN === 0) return 'Салам! Я Илбирс. Давай вместе выучим кыргызский!';
+  if (S.streak >= 3) return `🔥 Серия ${S.streak} дн.! Так держать, продолжаем!`;
+  if (S.last === dayStr(new Date())) return 'Сегодня ты уже молодец! Ещё один урок?';
+  return 'Рад тебя видеть! Следующий урок уже ждёт.';
 }
 
 function home() {
@@ -38,13 +75,13 @@ function home() {
   const total = UNITS.reduce((n, u) => n + u.lessons.length, 0);
   const doneN = Object.keys(S.done).length;
   let prev = true;
-  let h = `<div class="hero"><b>Пройдено уроков: ${doneN} из ${total}</b><div class="bar"><div style="width:${Math.min(100, doneN / total * 100)}%"></div></div></div>`;
+  let h = `<div class="hero"><div class="mrow"><div class="mm">${mascot('happy', 84)}</div><div class="bubble">${greeting(doneN, total)}</div></div><b>Пройдено уроков: ${doneN} из ${total}</b><div class="bar"><div style="width:${Math.min(100, doneN / total * 100)}%"></div></div></div>`;
   UNITS.forEach((u, ui) => {
     h += `<section class="unit" style="--c:${u.color};--cd:${u.dark}"><div class="banner"><div><small>Юнит ${ui + 1}</small><h2>${u.title}</h2></div><span class="uicon">${u.icon}</span></div><div class="path">`;
     u.lessons.forEach((l, li) => {
       const d = !!S.done[ui + '-' + li];
       const open = prev, current = open && !d;
-      h += `<div class="node-wrap" style="transform:translateX(${OFFSETS[li % OFFSETS.length]}px)">${current ? '<div class="start">НАЧАТЬ</div>' : ''}<button class="node ${current ? 'current' : ''}" ${open ? '' : 'disabled'} data-u="${ui}" data-l="${li}">${d ? '✓' : open ? '★' : '🔒'}</button><span class="nlabel">${l.name}</span></div>`;
+      h += `<div class="node-wrap" style="transform:translateX(${OFFSETS[li % OFFSETS.length]}px)">${current ? '<div class="start">НАЧАТЬ</div>' : ''}${current ? `<div class="guide">${mascot('happy', 64)}</div>` : ''}<button class="node ${current ? 'current' : ''}" ${open ? '' : 'disabled'} data-u="${ui}" data-l="${li}">${d ? '✓' : open ? '★' : '🔒'}</button><span class="nlabel">${l.name}</span></div>`;
       prev = d;
     });
     h += `</div></section>`;
@@ -114,7 +151,7 @@ function nextExercise() {
   if (L.hearts <= 0) return fail();
   if (!L.queue.length) return win();
   const e = L.queue[0];
-  let h = `<div class="screen">${topBar()}<div class="exwrap"><div class="q">${e.q}</div>`;
+  let h = `<div class="screen">${topBar()}<div class="exwrap"><div class="qrow"><div class="mm">${mascot('happy', 70)}</div><div class="bubble">${e.q}</div></div>`;
   if (e.t === 'choice') {
     h += e.o.map(o => `<button class="opt" data-v="${esc(o)}">${o}</button>`).join('');
   } else if (e.t === 'type') {
@@ -138,7 +175,7 @@ function bind(e) {
   const lock = () => { $$('.opt,.chip,.kb button').forEach(b => b.disabled = true); const i = $('#inp'); if (i) i.disabled = true; };
   const finish = (ok, text) => {
     sheet.classList.add(ok ? 'ok' : 'bad');
-    msg.textContent = text;
+    msg.innerHTML = `<span class="mm">${mascot(ok ? 'cheer' : 'sad', 46)}</span><span>${esc(text)}</span>`;
     go.textContent = 'Дальше'; go.disabled = false; go.onclick = nextExercise;
   };
 
@@ -217,12 +254,12 @@ function win() {
   const gain = Math.max(5, 10 - L.mistakes);
   const acc = Math.round(L.total / (L.total + L.mistakes) * 100);
   S.xp += gain; S.done[L.id] = true; bumpStreak(); save(); stats();
-  $('#app').innerHTML = `<div class="center"><div class="big">🎉</div><h2>Урок пройден!</h2><div class="cards"><div><small>Опыт</small>+${gain} XP</div><div><small>Точность</small>${acc}%</div></div><button class="btn" id="home">Продолжить</button></div>`;
+  $('#app').innerHTML = `<div class="center"><div class="big">${mascot('cheer', 150)}</div><h2>Урок пройден!</h2><div class="cards"><div><small>Опыт</small>+${gain} XP</div><div><small>Точность</small>${acc}%</div><div><small>Серия</small>🔥 ${S.streak}</div></div><button class="btn" id="home">Продолжить</button></div>`;
   $('#home').onclick = home;
 }
 
 function fail() {
-  $('#app').innerHTML = `<div class="center"><div class="big">💔</div><h2>Жизни закончились</h2><p>Не страшно, попробуйте ещё раз!</p><button class="btn" id="home">На главную</button></div>`;
+  $('#app').innerHTML = `<div class="center"><div class="big">${mascot('sad', 150)}</div><h2>Жизни закончились</h2><p>Не страшно, Илбирс в тебя верит. Попробуй ещё раз!</p><button class="btn" id="home">На главную</button></div>`;
   $('#home').onclick = home;
 }
 

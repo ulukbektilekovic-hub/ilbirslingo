@@ -7,8 +7,26 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="bg" aria-hidden="true">
+<svg viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg">
+  <g class="stars">
+    <circle cx="120" cy="90" r="2"/><circle cx="300" cy="200" r="1.6"/><circle cx="480" cy="70" r="2"/><circle cx="640" cy="160" r="1.5"/>
+    <circle cx="820" cy="80" r="2"/><circle cx="960" cy="210" r="1.6"/><circle cx="1320" cy="60" r="2"/><circle cx="1400" cy="230" r="1.5"/><circle cx="60" cy="260" r="1.5"/>
+  </g>
+  <circle class="sun" cx="1180" cy="150" r="54"/>
+  <g class="cloud c1"><ellipse cx="200" cy="140" rx="70" ry="22"/><ellipse cx="250" cy="124" rx="50" ry="22"/><ellipse cx="160" cy="128" rx="45" ry="18"/></g>
+  <g class="cloud c2"><ellipse cx="200" cy="260" rx="60" ry="18"/><ellipse cx="245" cy="246" rx="42" ry="18"/><ellipse cx="165" cy="250" rx="38" ry="15"/></g>
+  <path class="m1" d="M0 520 L140 380 L230 460 L380 300 L520 470 L640 400 L800 520 L940 360 L1080 480 L1220 390 L1440 520 V800 H0Z"/>
+  <path class="snow" d="M380 300 L342 345 L365 338 L380 355 L397 336 L420 347Z"/>
+  <path class="snow" d="M940 360 L905 400 L925 394 L940 410 L956 392 L978 402Z"/>
+  <path class="m2" d="M0 640 L180 470 L300 570 L470 420 L640 600 L800 520 L980 640 L1160 480 L1300 580 L1440 520 V800 H0Z"/>
+  <path class="snow" d="M470 420 L430 465 L455 458 L470 475 L488 456 L512 466Z"/>
+  <path class="snow" d="M1160 480 L1125 520 L1146 514 L1160 530 L1176 512 L1198 522Z"/>
+  <path class="m3" d="M0 720 Q240 640 480 700 T960 690 T1440 700 V800 H0Z"/>
+</svg>
+</div>
 <header>
-  <h1>🏔️ Кыргызча</h1>
+  <h1><span id="logo"></span>Кыргызча</h1>
   <div class="stats"><span id="streak"></span><span id="xp"></span></div>
 </header>
 <main id="app"></main>
