@@ -1,10 +1,14 @@
 (() => {
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
-const shuffle = a => [...a].sort(() => Math.random() - .5);
+const shuffle = a => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 const dayStr = d => d.toISOString().slice(0, 10);
 const norm = s => s.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[?!.,]/g, '');
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const PRAISE = ['✅ Правильно!', '🎉 Отлично!', '👍 Супер!', '🔥 Так держать!', '💪 Молодец!'];
+const OFFSETS = [0, 38, 58, 38, 0, -38, -58, -38];
+const SUF = ['лар', 'лер', 'лор', 'лөр', 'тар', 'тер', 'тор', 'төр'];
+const KB_ROWS = ['йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю', 'үөң'];
 
 let S = {};
 try { S = JSON.parse(localStorage.getItem('kg') || '{}'); } catch (e) { S = {}; }
@@ -12,6 +16,7 @@ S.xp = S.xp || 0; S.streak = S.streak || 0; S.last = S.last || ''; S.done = S.do
 const save = () => { try { localStorage.setItem('kg', JSON.stringify(S)); } catch (e) {} };
 
 const POOL = UNITS.flatMap(u => u.lessons.flatMap(l => l.words || []));
+const SENT = UNITS.flatMap(u => u.lessons.flatMap(l => l.sentences || []));
 let L = null;
 
 function bumpStreak() {
@@ -24,50 +29,74 @@ function bumpStreak() {
 
 function stats() {
   $('#streak').textContent = '🔥 ' + S.streak;
-  $('#xp').textContent = '⭐ ' + S.xp + ' XP';
+  $('#xp').textContent = '⭐ ' + S.xp;
 }
 
 function home() {
   stats();
-  let prevDone = true, h = '';
+  window.scrollTo(0, 0);
+  const total = UNITS.reduce((n, u) => n + u.lessons.length, 0);
+  const doneN = Object.keys(S.done).length;
+  let prev = true;
+  let h = `<div class="hero"><b>Пройдено уроков: ${doneN} из ${total}</b><div class="bar"><div style="width:${Math.min(100, doneN / total * 100)}%"></div></div></div>`;
   UNITS.forEach((u, ui) => {
-    h += `<div class="unit"><h2>${u.title}</h2><div class="lessons">`;
+    h += `<section class="unit" style="--c:${u.color};--cd:${u.dark}"><div class="banner"><div><small>Юнит ${ui + 1}</small><h2>${u.title}</h2></div><span class="uicon">${u.icon}</span></div><div class="path">`;
     u.lessons.forEach((l, li) => {
-      const d = S.done[ui + '-' + li];
-      h += `<button class="lesson ${d ? 'done' : ''}" ${prevDone ? '' : 'disabled'} data-u="${ui}" data-l="${li}">${d ? '✅ ' : ''}${l.name}</button>`;
-      prevDone = !!d;
+      const d = !!S.done[ui + '-' + li];
+      const open = prev, current = open && !d;
+      h += `<div class="node-wrap" style="transform:translateX(${OFFSETS[li % OFFSETS.length]}px)">${current ? '<div class="start">НАЧАТЬ</div>' : ''}<button class="node ${current ? 'current' : ''}" ${open ? '' : 'disabled'} data-u="${ui}" data-l="${li}">${d ? '✓' : open ? '★' : '🔒'}</button><span class="nlabel">${l.name}</span></div>`;
+      prev = d;
     });
-    h += `</div></div>`;
+    h += `</div></section>`;
   });
   h += `<button class="link reset" id="reset">Сбросить прогресс</button>`;
   $('#app').innerHTML = h;
-  $$('.lesson').forEach(b => b.onclick = () => startLesson(+b.dataset.u, +b.dataset.l));
+  $$('.node').forEach(b => b.onclick = () => startLesson(+b.dataset.u, +b.dataset.l));
   $('#reset').onclick = () => { if (confirm('Сбросить весь прогресс?')) { try { localStorage.removeItem('kg'); } catch (e) {} location.reload(); } };
+  const cur = $('.node.current');
+  if (cur) cur.scrollIntoView({ block: 'center' });
 }
 
-function distract(correct, idx) {
-  const others = shuffle([...new Set(POOL.map(p => p[idx]))].filter(x => x !== correct)).slice(0, 3);
-  return shuffle([correct, ...others]);
+function distract(correct, idx, unitPool) {
+  const uniq = pool => [...new Set(pool.map(p => p[idx]))].filter(x => x !== correct);
+  const loc = shuffle(uniq(unitPool));
+  const glob = shuffle(uniq(POOL).filter(x => !loc.includes(x)));
+  return shuffle([correct, ...[...loc, ...glob].slice(0, 3)]);
 }
 
-function makeExercises(l) {
+function makeExercises(l, ui) {
+  const unitPool = UNITS[ui].lessons.flatMap(x => x.words || []);
   const ex = [];
   (l.words || []).forEach(([kg, ru]) => {
-    ex.push({ t: 'choice', q: `Что значит «${kg}»?`, a: ru, o: distract(ru, 1) });
-    ex.push({ t: 'choice', q: `Как по-кыргызски «${ru}»?`, a: kg, o: distract(kg, 0) });
+    ex.push({ t: 'choice', q: `Что значит «${kg}»?`, a: ru, o: distract(ru, 1, unitPool) });
+    ex.push({ t: 'choice', q: `Как по-кыргызски «${ru}»?`, a: kg, o: distract(kg, 0, unitPool) });
     ex.push({ t: 'type', q: `Напишите по-кыргызски: «${ru}»`, a: kg });
   });
   (l.sentences || []).forEach(([kg, ru]) => {
     ex.push({ t: 'build', q: `Переведите: «${ru}»`, a: kg, words: shuffle(kg.split(' ')) });
-    ex.push({ t: 'build', q: `Переведите: «${ru}»`, a: kg, words: shuffle(kg.split(' ')) });
+    const others = shuffle(SENT.map(s => s[1]).filter(x => x !== ru)).slice(0, 3);
+    ex.push({ t: 'choice', q: `Что значит «${kg}»?`, a: ru, o: shuffle([ru, ...others]) });
   });
-  (l.forms || []).forEach(([s, p]) => ex.push({ t: 'type', q: `Множественное число от «${s}»`, a: p }));
-  return shuffle(ex).slice(0, 12);
+  (l.forms || []).forEach(([s, p]) => {
+    const wrong = shuffle(SUF.map(x => s + x).filter(x => x !== p)).slice(0, 3);
+    ex.push({ t: 'choice', q: `Выберите множественное число: «${s}»`, a: p, o: shuffle([p, ...wrong]) });
+    ex.push({ t: 'type', q: `Напишите множественное число: «${s}»`, a: p });
+  });
+  let list = shuffle(ex);
+  const w = l.words || [];
+  if (w.length >= 4) {
+    list = list.slice(0, 11);
+    list.splice(Math.floor(Math.random() * (list.length + 1)), 0, { t: 'match', q: 'Найдите пары', pairs: shuffle(w).slice(0, 4) });
+  } else {
+    list = list.slice(0, 12);
+  }
+  return list;
 }
 
 function startLesson(ui, li) {
-  const queue = makeExercises(UNITS[ui].lessons[li]);
+  const queue = makeExercises(UNITS[ui].lessons[li], ui);
   L = { id: ui + '-' + li, queue, total: queue.length, hearts: 5, correct: 0, mistakes: 0 };
+  window.scrollTo(0, 0);
   nextExercise();
 }
 
@@ -76,26 +105,27 @@ function topBar() {
   return `<div class="topbar"><button class="link" id="quit">✕</button><div class="bar"><div id="barfill" style="width:${pct}%"></div></div><b id="hearts">❤️ ${L.hearts}</b></div>`;
 }
 
-const KB_ROWS = ['йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю', 'үөң'];
 function kbHtml() {
   return KB_ROWS.map(r => '<div class="kbrow">' + [...r].map(c => `<button data-c="${c}">${c}</button>`).join('') + '</div>').join('')
-    + '<div class="kbrow"><button data-c="SP" style="flex:1">пробел</button><button data-c="BS">⌫</button></div>';
+    + '<div class="kbrow"><button data-c="SP">пробел</button><button data-c="BS">⌫</button></div>';
 }
 
 function nextExercise() {
   if (L.hearts <= 0) return fail();
   if (!L.queue.length) return win();
   const e = L.queue[0];
-  let h = topBar() + `<div class="q">${e.q}</div>`;
+  let h = `<div class="screen">${topBar()}<div class="exwrap"><div class="q">${e.q}</div>`;
   if (e.t === 'choice') {
     h += e.o.map(o => `<button class="opt" data-v="${esc(o)}">${o}</button>`).join('');
   } else if (e.t === 'type') {
-    h += `<input class="txt" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false">
-          <div class="kb">${kbHtml()}</div>`;
-  } else {
+    h += `<input class="txt" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="kb">${kbHtml()}</div>`;
+  } else if (e.t === 'build') {
     h += `<div class="slot" id="slot"></div><div class="bank" id="bank"></div>`;
+  } else {
+    const right = shuffle(e.pairs.map(p => p[1]));
+    h += `<div class="match"><div class="col">${e.pairs.map(p => `<button class="mbtn" data-k="${esc(p[0])}">${p[0]}</button>`).join('')}</div><div class="col">${right.map(r => `<button class="mbtn" data-r="${esc(r)}">${r}</button>`).join('')}</div></div>`;
   }
-  h += `<div id="fb"></div><button class="btn" id="go" ${e.t === 'type' ? '' : 'disabled'}>Проверить</button>`;
+  h += `</div></div><div class="sheet" id="sheet"><div class="sheet-in"><div class="msg" id="msg"></div><button class="btn" id="go" ${e.t === 'type' ? '' : 'disabled'}>Проверить</button></div></div>`;
   $('#app').innerHTML = h;
   $('#quit').onclick = () => { if (confirm('Выйти из урока?')) home(); };
   bind(e);
@@ -103,42 +133,47 @@ function nextExercise() {
 
 function bind(e) {
   let value = '', answered = false;
-  const go = $('#go');
+  const go = $('#go'), sheet = $('#sheet'), msg = $('#msg');
+  const upd = () => { $('#hearts').textContent = '❤️ ' + L.hearts; $('#barfill').style.width = Math.round(L.correct / L.total * 100) + '%'; };
+  const lock = () => { $$('.opt,.chip,.kb button').forEach(b => b.disabled = true); const i = $('#inp'); if (i) i.disabled = true; };
+  const finish = (ok, text) => {
+    sheet.classList.add(ok ? 'ok' : 'bad');
+    msg.textContent = text;
+    go.textContent = 'Дальше'; go.disabled = false; go.onclick = nextExercise;
+  };
 
   const check = () => {
     if (answered) return;
     answered = true;
     const ok = norm(value) === norm(e.a);
-    const fb = $('#fb');
-    fb.className = 'fb ' + (ok ? 'ok' : 'bad');
-    fb.textContent = ok ? '✅ Правильно!' : '❌ Правильный ответ: ' + e.a;
     if (ok) { L.queue.shift(); L.correct++; }
     else { L.hearts--; L.mistakes++; L.queue.push(L.queue.shift()); }
-    $('#hearts').textContent = '❤️ ' + L.hearts;
-    $('#barfill').style.width = Math.round(L.correct / L.total * 100) + '%';
-    $$('.opt,.chip,.kb button').forEach(b => b.disabled = true);
-    const inp = $('#inp'); if (inp) inp.disabled = true;
+    upd(); lock();
     if (e.t === 'choice') $$('.opt').forEach(b => {
       if (b.dataset.v === e.a) b.classList.add('ok');
       else if (b.classList.contains('sel')) b.classList.add('bad');
     });
-    go.textContent = 'Дальше';
-    go.disabled = false;
-    go.onclick = nextExercise;
+    const inp = $('#inp'); if (inp) inp.classList.add(ok ? 'ok' : 'bad');
+    finish(ok, ok ? PRAISE[Math.floor(Math.random() * PRAISE.length)] : '❌ Правильно: ' + e.a);
   };
   go.onclick = check;
 
   if (e.t === 'choice') {
     $$('.opt').forEach(b => b.onclick = () => {
       $$('.opt').forEach(x => x.classList.remove('sel'));
-      b.classList.add('sel'); value = b.dataset.v; go.disabled = false;
+      b.classList.add('sel'); b.blur(); value = b.dataset.v; go.disabled = false;
     });
   } else if (e.t === 'type') {
     const inp = $('#inp'); inp.focus();
     inp.oninput = () => { value = inp.value; };
-    inp.onkeydown = ev => { if (ev.key === 'Enter') check(); };
-    $$('.kb button').forEach(b => b.onclick = () => { const c = b.dataset.c; if (c === 'BS') inp.value = inp.value.slice(0, -1); else if (c === 'SP') inp.value += ' '; else inp.value += c; value = inp.value; inp.focus(); });
-  } else {
+    $$('.kb button').forEach(b => b.onclick = () => {
+      const c = b.dataset.c;
+      if (c === 'BS') inp.value = inp.value.slice(0, -1);
+      else if (c === 'SP') inp.value += ' ';
+      else inp.value += c;
+      value = inp.value; b.blur(); inp.focus();
+    });
+  } else if (e.t === 'build') {
     const chosen = [];
     const draw = () => {
       $('#slot').innerHTML = chosen.map((wi, i) => `<button class="chip" data-i="${i}">${e.words[wi]}</button>`).join('');
@@ -149,21 +184,55 @@ function bind(e) {
       go.disabled = chosen.length === 0;
     };
     draw();
+  } else {
+    let sel = null, matched = 0;
+    $$('.mbtn[data-k]').forEach(b => b.onclick = () => {
+      if (answered || b.classList.contains('ok')) return;
+      $$('.mbtn[data-k]').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel'); b.blur(); sel = b;
+    });
+    $$('.mbtn[data-r]').forEach(b => b.onclick = () => {
+      if (answered || !sel || b.classList.contains('ok')) return;
+      b.blur();
+      const right = e.pairs.find(p => p[0] === sel.dataset.k)[1];
+      if (right === b.dataset.r) {
+        sel.classList.remove('sel'); sel.classList.add('ok'); b.classList.add('ok');
+        sel = null; matched++;
+        if (matched === e.pairs.length) {
+          answered = true; L.queue.shift(); L.correct++; upd();
+          finish(true, PRAISE[Math.floor(Math.random() * PRAISE.length)]);
+        }
+      } else {
+        const s = sel; sel = null; s.classList.remove('sel');
+        s.classList.add('bad'); b.classList.add('bad');
+        setTimeout(() => { s.classList.remove('bad'); b.classList.remove('bad'); }, 400);
+        L.hearts--; L.mistakes++; upd();
+        if (L.hearts <= 0) { answered = true; setTimeout(fail, 700); }
+      }
+    });
   }
 }
 
 function win() {
   const gain = Math.max(5, 10 - L.mistakes);
-  S.xp += gain; S.done[L.id] = true; bumpStreak(); save();
-  $('#app').innerHTML = `<div class="center"><div class="big">🎉</div><h2>Урок пройден!</h2><p>+${gain} XP · ошибок: ${L.mistakes}</p><button class="btn" id="home">Продолжить</button></div>`;
+  const acc = Math.round(L.total / (L.total + L.mistakes) * 100);
+  S.xp += gain; S.done[L.id] = true; bumpStreak(); save(); stats();
+  $('#app').innerHTML = `<div class="center"><div class="big">🎉</div><h2>Урок пройден!</h2><div class="cards"><div><small>Опыт</small>+${gain} XP</div><div><small>Точность</small>${acc}%</div></div><button class="btn" id="home">Продолжить</button></div>`;
   $('#home').onclick = home;
-  stats();
 }
 
 function fail() {
-  $('#app').innerHTML = `<div class="center"><div class="big">💔</div><h2>Жизни закончились</h2><p>Попробуйте ещё раз!</p><button class="btn" id="home">На главную</button></div>`;
+  $('#app').innerHTML = `<div class="center"><div class="big">💔</div><h2>Жизни закончились</h2><p>Не страшно, попробуйте ещё раз!</p><button class="btn" id="home">На главную</button></div>`;
   $('#home').onclick = home;
 }
+
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Enter') return;
+  const a = document.activeElement;
+  if (a && a.tagName === 'BUTTON') return;
+  const b = $('#go') || $('#home');
+  if (b && !b.disabled) b.click();
+});
 
 home();
 })();
